@@ -22,9 +22,9 @@ requests, and a pull request always has a real account behind it.
 
 | Contributor | Contributions | First | Most recent |
 |---|---:|---|---|
-| [@agentvivekkumar](https://github.com/agentvivekkumar) | 93 | 2026-09-15 | 2026-11-28 |
+| [@agentvivekkumar](https://github.com/agentvivekkumar) | 95 | 2026-09-15 | 2026-11-29 |
 | [@amartya1523](https://github.com/amartya1523) | 93 | 2026-10-10 | 2026-11-10 |
-| [@Sanketmis208](https://github.com/Sanketmis208) | 15 | 2026-11-01 | 2026-11-27 |
+| [@Sanketmis208](https://github.com/Sanketmis208) | 16 | 2026-11-01 | 2026-11-30 |
 | [@coolstack-coder](https://github.com/coolstack-coder) | 13 | 2026-10-29 | 2026-11-01 |
 | [@SantoshMalana](https://github.com/SantoshMalana) | 9 | 2026-10-12 | 2026-10-13 |
 | [@dhruvpuri](https://github.com/dhruvpuri) | 7 | 2026-10-10 | 2026-10-10 |
@@ -189,7 +189,7 @@ requests, and a pull request always has a real account behind it.
 | [@swarshah09](https://github.com/swarshah09) | 1 | 2026-10-31 | 2026-10-31 |
 | [@dhruvprmr](https://github.com/dhruvprmr) | 1 | 2026-11-05 | 2026-11-05 |
 
-_427 pull requests from 166 people._
+_430 pull requests from 166 people._
 
 ## † Contributions that never got the merged badge
 
