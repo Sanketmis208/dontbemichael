@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format is based on
 
 Don't Be Michael keeps its own version line, starting at 0.0.1.
 
+## [0.4.7] (2026-11-28)
+
+### Added
+- **Keep mail in the inbox.** Each mailbox in Settings, Connections, Mailboxes has a switch, off by default. With it on, the team still gives every email its outcome, but archiving labels it (on Gmail) and marks it read instead of moving it out, so the owner's inbox keeps every email. The app records which mail the team dealt with, so an inbox search shows only what is left to do and nobody answers an email twice; a search can ask for the rest. Junk still goes to the junk folder, and nothing is deleted. Mail dealt with while the switch was on stays left out of the team's searches after it is turned off. Pulse's organized emails list says kept in the inbox for this mail.
+
+### Fixed
+- **Quitting no longer logs two errors.** The app's timed checks stop before it closes its database and its terminals, so a quit or a reset no longer writes a cost reading to a closed database or types into a terminal that is gone.
+
+## [0.4.6] (2026-11-28)
+
+### Changed
+- **A file you asked to change opens on the new version.** When you ask a team member for changes to a file they made for you to look at, such as drafts or a plan, they change that file in place: the new wording goes where the old was, and the earlier wording moves to a section at the end headed Earlier versions, do not send, newest first. Open on the Ask me card shows the version to look at first. A record a team member keeps, such as a customer list, still keeps its own history file.
+
 ## [0.4.5] (2026-11-27)
 
 ### Added

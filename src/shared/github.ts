@@ -192,12 +192,6 @@ export function githubToolClass(tool: string): GitHubToolClass {
   return 'other';
 }
 
-/** Whether a call writes (so it needs a fresh visibility, and can be held). */
-export function isGitHubWrite(tool: string): boolean {
-  const c = githubToolClass(tool);
-  return c === 'write' || c === 'pr';
-}
-
 // ---------------------------------------------------------------------------
 // Reading a call's input.
 

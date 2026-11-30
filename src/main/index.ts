@@ -109,6 +109,7 @@ import { CASE_DRAFT_TIMEOUT_MS, CaseStudyService, caseInput, savePaths } from '.
 import { readSiteLogo } from './siteLogo';
 import type { CaseFont } from '../shared/caseStudy';
 import { CostLedgerStore } from './costLedger';
+import { MailHandledStore } from './mailHandled';
 import { backupFileName, checkBackupPassword, inspectBackup, restoreBackup, writeBackup } from './backup';
 import { MIN_BACKUP_PASSWORD } from './backupSecrets';
 import { photonQueryUrl, readPhoton, type AddressSuggestion } from '../shared/photon';
@@ -123,7 +124,7 @@ declare const __REPORT_KEY__: string;
 import { writeFileAtomic } from './atomicFile';
 import { IntegrationBroker } from './integrationBroker';
 import * as integrations from './integrations';
-import { MailService, handleMailRequest, saveMailbox, removeMailbox, setAgentCapabilities, setSendOnly, cannotStoreReason, classifyMailError, type AddMailboxInput } from './mail';
+import { MailService, handleMailRequest, saveMailbox, removeMailbox, setMailboxKeep, setAgentCapabilities, setSendOnly, cannotStoreReason, classifyMailError, type AddMailboxInput } from './mail';
 import { EMAIL_IPC, gmailMessageUrl, parseEmailHref, type OpenAttachmentResult, type OriginalFailure, type OriginalResult } from '../shared/emailLink';
 import { fetchableUrl, frameNavigationAllowed, remotePictureUrls } from '../shared/emailFrame';
 import { fetchPictures } from './emailPictures';
@@ -1159,7 +1160,11 @@ const mailService = new MailService({
   getConfig: () => readConfig(),
   getPassword: (id) => integrations.getSecret(secretRefForMailbox(id)),
   markStatus: (id, status, reason) => markMailboxStatus(id, status, reason),
-  journalPath: officeDataPath('mail-send-journal.json')
+  journalPath: officeDataPath('mail-send-journal.json'),
+  // Keep mail in the inbox (docs/designs/keep-mail-in-inbox.md). Read at call
+  // time, so persist and pulseOffice (declared below) are in place by then.
+  handled: new MailHandledStore(() => persist.database(), () => pulseOffice()),
+  log: (line) => console.log(line)
 });
 
 /** MB-7: a mailbox that stops accepting its password is marked "needs you" in
@@ -1606,6 +1611,7 @@ const mailAdmin = {
   deleteSecret: (ref: string) => integrations.deleteSecret(ref),
   endGrant: (agentId: string, mailbox: string, reason: string) => mailApprovals.endGrant(agentId, mailbox, reason),
   cancelFor: (agentId: string, mailbox: string, reason: string) => { mailApprovals.cancel({ agentId, mailbox }, reason); },
+  forgetHandled: (mailbox: string) => mailService.handledRecord()?.forget(mailbox),
   sendingChanged: (agentId: string, mailbox: string, address: string, sending: SendingMode, handBack: boolean) => mailApprovals.sendingChanged(agentId, mailbox, address, sending, handBack),
   present: memberPresent,
   canStoreSecrets: () => integrations.canStoreSecrets()
@@ -4960,6 +4966,11 @@ ipcMain.handle('mail:remove', (_evt, id: unknown) => {
   if (res.ok && rec?.status === 'needs-attention') closeMailboxCard(id, `${rec.address} was removed in Settings.`);
   return res;
 });
+/** The owner's Keep mail in the inbox switch (docs/designs/keep-mail-in-inbox.md). */
+ipcMain.handle('mail:setKeepInInbox', (_evt, id: unknown, keep: unknown) => {
+  if (typeof id !== 'string' || typeof keep !== 'boolean') return { ok: false };
+  return setMailboxKeep(mailAdmin, id, keep);
+});
 ipcMain.handle('mail:setCapabilities', (_evt, agentId: unknown, caps: unknown) => {
   if (typeof agentId !== 'string' || !caps || typeof caps !== 'object') return { ok: false, restartNeeded: false };
   // Research holds no office data (issue #230): no mailbox, ever.
@@ -6131,6 +6142,7 @@ function teardownAndQuit(): void {
   // Each teardown step is best-effort: a throw here (e.g. a dying child or a
   // half-torn-down socket) must never abort the quit or pop a crash dialog.
   try { clearMissionTimers(); } catch (e) { console.error('[quit] clearMissionTimers:', e); }
+  try { stopAlwaysOnBeats(); } catch (e) { console.error('[quit] stopAlwaysOnBeats:', e); }
   try { integrationBroker.stop(); } catch (e) { console.error('[quit] broker.stop:', e); }
   try { mailService.closeAll(); } catch (e) { console.error('[quit] mail.closeAll:', e); }
   try { hive.stopRouter(); } catch (e) { console.error('[quit] stopRouter:', e); }
@@ -6222,6 +6234,7 @@ ipcMain.handle('app:closingTimeSaid', (_evt, ids: unknown) => {
 function stopForReset(tag: string, opts: { keepPersist?: boolean } = {}): void {
   const step = (name: string, fn: () => void): void => { try { fn(); } catch (e) { console.error(`[${tag}] ${name}:`, e); } };
   step('clearMissionTimers', () => clearMissionTimers());
+  step('stopAlwaysOnBeats', () => stopAlwaysOnBeats());
   step('broker.stop', () => integrationBroker.stop());
   step('mail.closeAll', () => mailService.closeAll());
   step('stopRouter', () => hive.stopRouter());
@@ -7379,6 +7392,19 @@ function armAlwaysOnBeats(): void {
   runWorkerWakeBeat(); // catch-up on arm — power-resume re-arms and drains the backlog
   // A break's timer freezes in system sleep like the beats above.
   armOfficeBreak();
+}
+
+/** Stop every beat armAlwaysOnBeats set, before a quit or a reset closes the
+ *  database and kills the terminals. Seen 2026-11-28: a breaker beat fired after
+ *  persist.close() ("harness.db is not open") and the safe clear beat typed into
+ *  a terminal killAll had just removed. */
+function stopAlwaysOnBeats(): void {
+  for (const t of [fleetTimer, breakerBeatTimer, workerWakeTimer, safeClearTimer, pulseFlushTimer, pulseTickTimer, pulsePresenceTimer]) {
+    if (t) clearInterval(t);
+  }
+  fleetTimer = breakerBeatTimer = workerWakeTimer = safeClearTimer = pulseFlushTimer = pulseTickTimer = pulsePresenceTimer = null;
+  if (officeBreakTimer) clearTimeout(officeBreakTimer);
+  officeBreakTimer = null;
 }
 
 /** Wall-clock instant we last observed the machine suspend or lock, so a resume

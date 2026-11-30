@@ -32,7 +32,8 @@ test('Claude connectors lead Connections, then Mailboxes; Gmail on the Claude ac
   assert.ok(settings.indexOf('<ClaudeConnectorsSettings />') < settings.indexOf('<MailboxesSettings '), 'connectors first (design D2)');
   assert.ok(settings.indexOf('<MailboxesSettings ') > 0 && settings.indexOf('<MailboxesSettings ') < settings.indexOf('<IntegrationsRegistry />'));
   const mb = read('src/renderer/src/components/MailboxesSettings.tsx');
-  assert.equal((mb.match(/<Toggle /g) || []).length, 0, 'no Claude account switch among the mailboxes');
+  // The one switch on a mailbox row is Keep mail in the inbox (keep-mail-in-inbox.md), never a Claude account mailbox.
+  assert.deepEqual(mb.match(/<Toggle [^\n]*/g)?.map((x) => /on=\{!!m\.keepInInbox\}/.test(x)), [true], 'no Claude account switch among the mailboxes');
   assert.doesNotMatch(mb, /email-calendar|claudeAccess/);
   assert.match(mb, /t\('mailboxes\.onlyHere'\)/, 'the info icon says email goes only through these mailboxes');
 });

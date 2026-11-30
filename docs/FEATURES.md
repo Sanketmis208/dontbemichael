@@ -1,6 +1,6 @@
 # Don't Be Michael: features and changes
 
-Everything the app does today, and every release that got it here (0.0.1 to 0.4.5). Part 1 is
+Everything the app does today, and every release that got it here (0.0.1 to 0.4.7). Part 1 is
 written to be lifted onto the GitHub page and the website as it is; Part 2 is the full list, release
 by release.
 
@@ -47,6 +47,8 @@ moving, and brings you only the decisions that need you.
   says nothing was found shows where the team looked. They stay on the card in its history.
   Michael's replies and standups link what they name the same way, and Michael fixes any card
   that doesn't.
+- A file you asked to change opens on the new version: the team member changes the file itself and
+  moves the earlier wording to Earlier versions, do not send, at the end.
 - An Ask me card about an email links that email, even when a teammate did the rest of the work,
   and Michael fixes any card that doesn't. A card that points to a file is a short summary: the
   result in bold, at most three figures, one to a line, what needs you, then the file. Amounts
@@ -132,6 +134,9 @@ moving, and brings you only the decisions that need you.
   the app picks it for you.
 - The Executive Admin keeps the inbox at zero: every email is routed, tracked, filed or cleared and
   leaves the inbox. Archiving, marking read and marking junk never delete anything.
+- Keep mail in the inbox, a switch on each mailbox: the team labels each email it deals with and
+  marks it read but leaves it in your inbox, and the app remembers what is dealt with so nobody
+  answers an email twice.
 - See the email a question or a reply is built on, as it came: an Email chip on the card opens it
   in an office tab, straight from your mailbox, even after it was archived. Opening it never marks
   it read or moves it, pictures from the web stay hidden until you show them, and Gmail mailboxes
@@ -346,6 +351,19 @@ moving, and brings you only the decisions that need you.
   as a picture, and a part you select pastes as clean as the whole, in light or dark mode.
 
 ## Part 2: Every change, release by release
+
+### 0.4.7 (2026-11-28)
+- Keep mail in the inbox: a switch on each mailbox in Settings, Connections, Mailboxes, off by
+  default. Archive labels (Gmail) and marks read instead of moving mail out; the app records what
+  the team dealt with, so inbox searches show only what is left, and that mail stays left out after
+  the switch goes off. Junk still moves out. Pulse says kept in the inbox.
+- A quit or a reset stops the app's timed checks first, so it no longer writes to a closed database
+  or types into a closed terminal.
+
+### 0.4.6 (2026-11-28)
+- A file you asked a team member to change (drafts, a plan) is changed in place, so Open on Ask me
+  shows the version to look at; earlier wording moves to Earlier versions, do not send, at the end.
+  A record a team member keeps still keeps its own history file.
 
 ### 0.4.5 (2026-11-27)
 - What an email promises becomes a card: once the email is sent, Michael keeps a card for each

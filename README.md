@@ -41,8 +41,8 @@ runs on your computer.
 > brings you only the calls that need you.
 
 > [!TIP]
-> **New in 0.4.5: what an email promises becomes a card.** When a team member's email tells
-> someone the office will send something later, Michael keeps a card for it until the follow up goes out.
+> **New in 0.4.7: keep mail in the inbox.** Turn it on for a mailbox and the team labels each email
+> it deals with and leaves it in your inbox, instead of moving it out.
 
 ## Contents
 

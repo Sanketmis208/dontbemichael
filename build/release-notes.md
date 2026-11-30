@@ -1,4 +1,4 @@
-- **What an email promises becomes a card Michael keeps.**
-- Remove a business whose folder is gone.
-- Attach PDFs and documents again.
-- An update the job already covers says so.
+- **Keep mail in the inbox: a switch on each mailbox.**
+- The team labels each email and leaves it there.
+- Nobody answers an email twice.
+- Quitting no longer logs database errors.

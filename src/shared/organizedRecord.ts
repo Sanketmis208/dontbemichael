@@ -26,6 +26,9 @@ export interface OrganizedRow {
   /** Where archived mail went: the folder, or the label on Gmail. Null for
    *  mail marked read, moved to junk, or archived to Gmail's All Mail. */
   folder: string | null;
+  /** Archived in a mailbox that keeps mail in the inbox: labelled, marked
+   *  read and left in the inbox (keep-mail-in-inbox.md). */
+  kept?: boolean;
   /** Empty when the mailbox did not say (the move still happened). */
   subject: string;
   from: string;
@@ -52,6 +55,7 @@ export function parseOrganized(line: string): OrganizedRow | null {
     return {
       at: r.at, agentId: r.agentId, agentName: typeof r.agentName === 'string' ? r.agentName : null,
       mailbox: r.mailbox, action: r.action as OrganizeAction, folder: typeof r.folder === 'string' && r.folder ? r.folder : null,
+      ...(r.kept === true ? { kept: true } : {}),
       subject: typeof r.subject === 'string' ? r.subject : '', from: typeof r.from === 'string' ? r.from : ''
     };
   } catch { return null; }

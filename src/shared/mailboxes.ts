@@ -35,6 +35,13 @@ export interface MailboxRecord {
   status: 'connected' | 'needs-attention';
   /** Plain words for the owner when status is needs-attention. */
   statusReason?: string;
+  /** Keep mail in the inbox (docs/designs/keep-mail-in-inbox.md, owner
+   *  2026-11-28): archive labels and marks read, records the message as
+   *  handled, and leaves it in the inbox. Absent: archive moves it out. */
+  keepInInbox?: boolean;
+  /** Set once Keep mail in the inbox was ever on: the handled record may hold
+   *  rows, so an inbox search refuses when it cannot read them. */
+  keptMailBefore?: boolean;
   createdAt: number;
   updatedAt: number;
 }

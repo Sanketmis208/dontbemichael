@@ -49,7 +49,7 @@ const promises = { type: 'array', items: { type: 'string' }, description: 'Each 
 const TOOLS = [
   {
     name: 'list_mailboxes',
-    description: 'The mailbox the owner has given you (at most one), any mailbox you send only from (at most one, marked "send only", with its own sending and how: you can\'t read, search or organize it, and its owner reads the replies), and how your mail goes out: can send, send on approval, or draft only. Call this first and follow its "how". These tools search, read, save attachments, archive (with a label), mark read, mark junk, draft, propose and send. They never delete mail: if you are asked to delete, report it (house rule 6). The mailbox is the app\'s own connection, set up in Settings, Connections, Mailboxes; it is not a Claude connector. Can send, Send on approval or Draft only is the owner\'s choice for you on your Access tab (Email, Sending), not a limit of the mailbox: name that place when you report it. Email reaches you only through these tools; the owner\'s Claude account mail is never yours to use. Apart from that, what these tools can and cannot do is built into the app, not a setting the owner can change: report a limit as a gap in the tool, without suggesting a setting.',
+    description: 'The mailbox the owner has given you (at most one), any mailbox you send only from (at most one, marked "send only", with its own sending and how: you can\'t read, search or organize it, and its owner reads the replies), and how your mail goes out: can send, send on approval, or draft only. Call this first and follow its "how". These tools search, read, save attachments, archive (with a label), mark read, mark junk, draft, propose and send. They never delete mail: if you are asked to delete, report it (house rule 6). The mailbox is the app\'s own connection, set up in Settings, Connections, Mailboxes; it is not a Claude connector. Can send, Send on approval or Draft only is the owner\'s choice for you on your Access tab (Email, Sending), not a limit of the mailbox: name that place when you report it. Email reaches you only through these tools; the owner\'s Claude account mail is never yours to use. Whether archive moves mail out of the inbox or keeps it there is the owner\'s choice per mailbox (Settings, Connections, Mailboxes, Keep mail in the inbox); list_mailboxes says which. Apart from those, what these tools can and cannot do is built into the app, not a setting the owner can change: report a limit as a gap in the tool, without suggesting a setting.',
     inputSchema: { type: 'object', properties: {} }
   },
   {
@@ -66,7 +66,8 @@ const TOOLS = [
         since: { type: 'string', description: 'A date, for example 2026-09-01.' },
         unread: { type: 'boolean' },
         limit: { type: 'number', description: 'How many messages per page: 20 if left out, at most 50.' },
-        page: { type: 'number', description: 'Which page, counting from 0 (0 is the newest messages).' }
+        page: { type: 'number', description: 'Which page, counting from 0 (0 is the newest messages).' },
+        include_handled: { type: 'boolean', description: 'Also list inbox mail the team already dealt with and left in the inbox (a mailbox that keeps mail in the inbox, or did), which a search of the inbox leaves out.' }
       },
       required: ['mailbox']
     }
@@ -83,7 +84,7 @@ const TOOLS = [
   },
   {
     name: 'archive',
-    description: 'Take messages out of the inbox once each has its outcome: marks them read and moves them to the archive, or under a label if you give one (a Gmail label, or a folder of that name). Nothing is deleted; the owner can find every message.',
+    description: 'Take messages out of the inbox once each has its outcome: marks them read and moves them to the archive, or under a label if you give one (a Gmail label, or a folder of that name). When the mailbox keeps mail in the inbox (list_mailboxes says so), it labels them, marks them read and records them as dealt with instead, and they stay in the inbox. Nothing is deleted; the owner can find every message.',
     inputSchema: { type: 'object', properties: { mailbox, ids: { type: 'array', items: { type: 'string' }, description: 'Inbox message ids from search (a plain number; sent:, archive: and label: ids are already out of the inbox), at most 50.' }, label: { type: 'string', description: 'Optional label, for example "Finance" or "Waiting".' } }, required: ['mailbox', 'ids'] }
   },
   {

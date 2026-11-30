@@ -197,13 +197,29 @@ const MIGRATIONS: Array<(db: Database.Database) => void> = [
     } finally {
       db.pragma(`secure_delete = ${was ? 'ON' : 'OFF'}`);
     }
+  },
+  // → user_version 8: inbox mail a member dealt with in a mailbox that keeps
+  // mail in the inbox (docs/designs/keep-mail-in-inbox.md). A message keeps its
+  // uid while it stays in the inbox; a new UIDVALIDITY starts a fresh record.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS mail_handled (
+        office       TEXT NOT NULL,
+        mailbox      TEXT NOT NULL,
+        uid_validity TEXT NOT NULL,
+        uid          INTEGER NOT NULL,
+        label        TEXT,
+        at           INTEGER NOT NULL,
+        PRIMARY KEY (office, mailbox, uid_validity, uid)
+      );
+    `);
   }
 ];
 
 /** The tables whose rows belong to one office (the `office` column). */
 export const OFFICE_TABLES = [
   'telemetry_events', 'telemetry_runs', 'telemetry_daily', 'telemetry_failures', 'telemetry_dismissed',
-  'telemetry_applied', 'telemetry_safety', 'cost_ledger', 'owner_notes'
+  'telemetry_applied', 'telemetry_safety', 'cost_ledger', 'owner_notes', 'mail_handled'
 ] as const;
 
 /** kv keys that end in the office they belong to (the cost ledger's import

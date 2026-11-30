@@ -62,7 +62,7 @@ test('an older database loses its saved prompts, down to the bytes on disk', (t)
   const store = new PersistStore(file);
   store.open();
   const db = store.database();
-  assert.equal(db.pragma('user_version', { simple: true }), 7);
+  assert.equal(db.pragma('user_version', { simple: true }), 8);
   assert.equal(db.prepare("SELECT name FROM sqlite_master WHERE name IN ('command_history', 'idx_ch_agent_ts')").all().length, 0, 'table and index are gone');
   assert.deepEqual(store.getKv('window.bounds'), { w: 800 }, 'other data is kept');
   store.close();

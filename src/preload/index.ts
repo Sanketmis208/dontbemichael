@@ -867,6 +867,8 @@ const api = {
   mailSave: (input: { id?: string; provider: MailProvider; address: string; password: string; imap?: MailServer; smtp?: MailServer }): Promise<{ ok: true; record: MailboxRecord } | { ok: false; kind: string; reason: string }> =>
     ipcRenderer.invoke('mail:save', input),
   mailRemove: (id: string): Promise<{ ok: boolean; affected: string[] }> => ipcRenderer.invoke('mail:remove', id),
+  /** Keep mail in the inbox on one mailbox (docs/designs/keep-mail-in-inbox.md). */
+  mailSetKeepInInbox: (id: string, keep: boolean): Promise<{ ok: boolean }> => ipcRenderer.invoke('mail:setKeepInInbox', id, keep),
   /** `move: true` confirms taking a mailbox another agent holds (one agent per
    *  mailbox); without it main answers `heldBy` and changes nothing. */
   mailSetCapabilities: (agentId: string, caps: AgentCapabilities & { move?: boolean }): Promise<{ ok: boolean; restartNeeded: boolean; heldBy?: string; movedFrom?: string }> =>
@@ -1575,8 +1577,6 @@ const api = {
   /** Which OS this window runs on, for platform-specific copy. */
   platform: process.platform as string,
   arch: process.arch as string,
-  /** The OS version (e.g. 10.0.26100 on Windows 11), for a prefilled problem report. */
-  osVersion: (typeof process.getSystemVersion === 'function' ? process.getSystemVersion() : '') as string,
   /** DEV ONLY — fabricate an update status so the update card can be inspected without
    *  cutting a release. Refused (`{ok:false}`) in a packaged build; see the
    *  handler in updater.ts. Call it from the devtools console:

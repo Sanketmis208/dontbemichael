@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PixelButton } from './PixelButton';
-import { MiniButton, Disclosure } from './triggers/ui';
+import { MiniButton, Disclosure, Toggle } from './triggers/ui';
 import { InfoTip } from './InfoTip';
 import { AddMailboxDialog } from './AddMailboxDialog';
 import { useHarnessConfig } from '@/hooks/useHarnessConfig';
@@ -34,6 +34,7 @@ export function MailboxesSettings({ focus }: { focus?: { add?: boolean; seq: num
   const [dialog, setDialog] = useState<{ fix?: MailboxRecord } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const listId = useId();
   // Open by itself only when Settings first shows the list with a mailbox that
@@ -84,6 +85,17 @@ export function MailboxesSettings({ focus }: { focus?: { add?: boolean; seq: num
     // The row is gone after a removal, so focus goes to Add; after a failure it
     // goes back to that row's Remove.
     refocus(ok ? 'add' : `remove-${id}`);
+  };
+
+  // Keep mail in the inbox (docs/designs/keep-mail-in-inbox.md): saved at once;
+  // the row follows the config when it comes back.
+  const setKeep = async (id: string, keep: boolean): Promise<void> => {
+    setSaving(id);
+    let ok = false;
+    try { ok = (await window.cth.mailSetKeepInInbox(id, keep)).ok; } catch { /* reported below */ }
+    setSaving(null);
+    // Only a failure sets the alert, so a save never hides an earlier failure.
+    if (!ok) setFailed(true);
   };
 
   return (
@@ -139,6 +151,11 @@ export function MailboxesSettings({ focus }: { focus?: { add?: boolean; seq: num
                           {users.length ? t('mailboxes.usedBy', { names: list(users) }) : t('mailboxes.usedByNobody')}
                         </div>
                         {senders.length > 0 && <div style={hint}>{t('capabilities.alsoSendsFromHere', { names: list(senders) })}</div>}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, fontSize: 13 }}>
+                          <span>{t('mailboxes.keepInInbox')}</span>
+                          <InfoTip label={t('mailboxes.keepInInbox')} text={t('mailboxes.keepInInboxInfo')} />
+                          <Toggle on={!!m.keepInInbox} label={t('mailboxes.keepInInboxFor', { address: m.address })} disabled={saving === m.id} onClick={() => { void setKeep(m.id, !m.keepInInbox); }} />
+                        </div>
                         {needsYou && m.statusReason && <div style={{ fontSize: 13, lineHeight: '18px', color: 'var(--cth-ink-900)' }}>! {m.statusReason}</div>}
                         {confirming === m.id && (
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>

@@ -1205,6 +1205,7 @@ function OrganizedDetail({ from, to, agentId, count, nameOf, onClose }: { from: 
   const rows = data?.rows ?? null;
   const where = (r: OrganizedRow): string => r.action === 'mark_read' ? t('pulse.organized.markedRead')
     : r.action === 'mark_junk' ? t('pulse.organized.movedToJunk')
+    : r.kept ? (r.folder ? t('pulse.organized.keptLabelled', { folder: r.folder }) : t('pulse.organized.kept'))
     : r.folder ? t('pulse.organized.archivedTo', { folder: r.folder }) : t('pulse.organized.archived');
   const earlier = rows ? Math.max(0, count - rows.length) : 0;
   return (
