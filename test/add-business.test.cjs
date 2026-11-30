@@ -309,7 +309,7 @@ test('a folder inside another business\'s, or around it, and other spellings of 
   assert.equal(s.settings.businessFolderTakenBy(bakeryDocs), null, 'its own folder');
 });
 
-// Value: protects=a business saved before businessFolder existed still owns its folder, through its old officeFolder; fails_when=businessUsingFolder reads businessFolder only; why_new=every test above stores businessFolder; seam=none; no_claim=the launch migration that fills businessFolder in (company-knowledge tests)
+// Value: protects=a business saved before businessFolder existed owns its Office folder itself, not the folder above it (which can be the home folder), and a stored business folder that can't hold an office counts as its Office folder; fails_when=businessUsingFolder reads businessFolder only, counts the Office folder's parent, or counts an unusable stored folder; why_new=PR 740 reviews 2026-11-26 and 2026-11-28; seam=none; no_claim=the launch migration that fills businessFolder in (company-knowledge tests)
 test('a business saved before businessFolder existed is matched by its old office folder', (t) => {
   const s = scene(t);
   const docs = path.join(s.userData, 'Documents');
@@ -320,9 +320,48 @@ test('a business saved before businessFolder existed is matched by its old offic
   const taken = { ok: false, error: 'folderTaken', name: 'Northgate Realty' };
   const add = (businessFolder) => s.settings.addBusiness({ home: path.join(s.userData, 'cafe'), settings: { businessName: 'Contoso Cafe', businessFolder } });
   assert.deepEqual(add(realtyDocs), taken, 'the folder holding its Office folder');
-  assert.deepEqual(add(path.join(realtyDocs, 'Cafe')), taken, 'inside it');
-  assert.equal(s.settings.businessFolderTakenBy(realtyDocs).name, 'Northgate Realty', 'from Settings too');
+  assert.deepEqual(add(path.join(realtyDocs, 'Office', 'Cafe')), taken, 'inside its Office folder');
+  assert.equal(s.settings.businessFolderTakenBy(realtyDocs).name, 'Northgate Realty', 'from the open business\'s setup too');
+  assert.equal(s.settings.businessFolderTakenBy(path.join(realtyDocs, 'Cafe'), { id: null }), null, 'beside its Office folder: the folder above is not its own yet');
   assert.equal(add(path.join(docs, 'Contoso Cafe')).ok, true);
+
+  // An Office folder right in the home folder never claims the whole home folder,
+  // nor does a stored business folder that can't hold an office (an old office.json gives the raw parent).
+  const mine = `dbm-test-${path.basename(s.userData)}`;
+  for (const settings of [{ officeFolder: path.join(os.homedir(), `${mine} Office`) }, { businessFolder: os.homedir(), officeFolder: path.join(os.homedir(), `${mine} Office`) }, { businessFolder: os.homedir() }]) {
+    withFolders(s, path.join(docs, 'Harbor & Pine Bakery'), { old: { home: path.join(s.userData, 'realty'), settings: { businessName: 'Northgate Realty', ...settings } } });
+    assert.equal(s.settings.businessFolderTakenBy(path.join(os.homedir(), `${mine} Cafe`), { id: null }), null, JSON.stringify(settings));
+    if (settings.officeFolder) assert.equal(s.settings.businessFolderTakenBy(path.join(settings.officeFolder, 'Cafe'), { id: null }).name, 'Northgate Realty', 'its Office folder still counts');
+  }
+});
+
+// Value: protects=once launch has run, an office it left without a business folder keeps Michael and the walls in its Office folder, never the folder above it that the check refused; fails_when=businessFolderReady, askFileRoots or askFilePlace fall back to the Office folder's parent; why_new=PR 740 review 2026-11-28; seam=the three readers are pinned to the helper by source; no_claim=the spawn itself
+test('an office launch left without a business folder runs in its Office folder', () => {
+  const { businessFolderAfterLaunch } = loadTs('src/main/officeKeys.ts');
+  const office = path.join(os.tmpdir(), 'Biz', 'Office');
+  assert.equal(businessFolderAfterLaunch({ officeFolder: office }), office, 'the Office folder itself');
+  assert.equal(businessFolderAfterLaunch({ businessFolder: path.join(os.tmpdir(), 'Biz'), officeFolder: office }), path.join(os.tmpdir(), 'Biz'), 'the business folder launch wrote');
+  assert.equal(businessFolderAfterLaunch({}), undefined, 'an install from before agent folders');
+  const main = read('src/main/index.ts');
+  assert.match(main, /function businessFolderReady\(\): string \| undefined \{\n\s*const cfg = readConfig\(\);\n\s*const folder = businessFolderAfterLaunch\(cfg\);/);
+  assert.match(main, /function askFileRoots\(who: unknown\): string\[\] \{\n\s*const cfg = readConfig\(\);\n\s*const office = businessFolderAfterLaunch\(cfg\);/);
+  assert.match(main, /function askFilePlace\(root: string, real: string, path: string\)[^\n]*\n\s*const cfg = readConfig\(\);\n\s*const office = businessFolderAfterLaunch\(cfg\);/);
+  assert.doesNotMatch(main, /legacyBusinessFolder\(cfg\.officeFolder\)/, 'no reader takes the parent');
+});
+
+// Value: protects=Add a business's pre-check exempts the same business addBusiness finishes in place: an unfinished office already in the picked folder; fails_when=the pre-check leaves out only the draft id; why_new=PR 740 review 2026-11-28; seam=none; no_claim=the wizard UI
+test('the Add a business check and addBusiness agree on the office being added', (t) => {
+  const s = scene(t);
+  const docs = path.join(s.userData, 'Documents');
+  const shop = path.join(s.userData, 'shop');
+  fs.mkdirSync(path.join(shop, 'hive'), { recursive: true });
+  fs.writeFileSync(path.join(shop, 'hive', 'registry.json'), JSON.stringify({ godId: 'god', agents: {} }));
+  const shopId = s.file.ensureOfficeId(shop);
+  const shopDocs = path.join(docs, 'Corner Florist');
+  withFolders(s, path.join(docs, 'Harbor & Pine Bakery'), { [shopId]: { home: shop, settings: { businessName: 'Corner Florist', businessFolder: shopDocs } } });
+  assert.equal(s.settings.businessFolderTakenBy(shopDocs, { id: null }, shop), null, 'the unfinished office in that folder is the one being added');
+  assert.equal(s.settings.businessFolderTakenBy(shopDocs, { id: null }).name, 'Corner Florist', 'from another folder it is another business');
+  assert.deepEqual(s.settings.addBusiness({ home: shop, settings: { businessName: 'Corner Florist', businessFolder: shopDocs } }), { ok: true, id: shopId });
 });
 
 // Value: protects=the open business is never refused its own folder when its id can't be found (office.json missing, or remade with a new id); fails_when=businessFolderTakenBy takes only the entry of the id it finds as itself; why_new=the tests above always have the bakery's office.json; seam=none; no_claim=how launch finds the id again (office-settings tests)

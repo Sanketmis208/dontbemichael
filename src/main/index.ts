@@ -181,7 +181,8 @@ import { backfillOfficeRecord, findOffice, folderLayoutFor, isUsableTeamFolder, 
 import { addBusiness, adoptOpenOffice, businessDraft, businessFolderFromOffice, businessFolderTakenBy, businessNameAt, currentOfficeId, folderTakenRefusal, listBusinesses, migrateToOfficeSettings, neverOpenedBusiness, noteOfficeClosed, officeClaudeDir, officesAfterMove, relocateBusiness, removeMissingBusiness, removeUnfinishedBusiness, saveBusinessDraft } from './officeSettings';
 import { folderPolicy, AGENT_TMP_DIR, agentTmpName, researchFolderPolicy, withAgentTmpWall, withGitMirrorWall, withMemberWall, RESEARCH_TMP_DIR, shellTempWalls, withResearchWall, type AgentFolderPolicy, type FolderLayout } from '../shared/folderAccess';
 import { sandboxNetwork } from '../shared/webAccess';
-import { businessNameMismatch, isOfficeId, legacyBusinessFolder, touchesOffice } from '../shared/officeRecord';
+import { businessNameMismatch, isOfficeId, touchesOffice } from '../shared/officeRecord';
+import { businessFolderAfterLaunch } from './officeKeys';
 import { cleanCompanyProfile, companyProfileContext } from '../shared/companyProfile';
 import { scheduledRunBody } from '../shared/scheduleMessage';
 import { OFFICE_OPEN_SUBJECT, officeClosedInLog, officeOpenBody } from '../shared/officeOpen';
@@ -2864,11 +2865,11 @@ function docTextCliPath(): string {
  *  rather than failing every spawn that depends on it. Undefined on installs
  *  that predate agent folders, which keep today's layout. An office set up
  *  before 2026-09-25 recorded only its Office folder; launch fills
- *  businessFolder from it (migrateBusinessFolder), and until then its parent is
- *  used here. */
+ *  businessFolder from it (migrateBusinessFolder), and one it could not fill
+ *  keeps Michael in the Office folder itself (businessFolderAfterLaunch). */
 function businessFolderReady(): string | undefined {
   const cfg = readConfig();
-  const folder = cfg.businessFolder ?? legacyBusinessFolder(cfg.officeFolder);
+  const folder = businessFolderAfterLaunch(cfg);
   if (!folder) return undefined;
   const r = ensureFolder(expandTilde(folder));
   return r.ok ? r.path : undefined;
@@ -2886,7 +2887,7 @@ function migrateBusinessFolder(): void {
   if (!cfg.businessFolder && cfg.officeFolder) {
     const folder = businessFolderFromOffice(cfg.officeFolder);
     if (folder) writeConfig({ businessFolder: folder });
-    else console.warn('[offices] the Office folder is inside another business\'s folder: this office keeps its Office folder');
+    else console.warn('[offices] the Office folder overlaps another business\'s folder: this office keeps its Office folder');
   }
   if (!readConfig().knowledgeOnSeeded) {
     writeConfig({ knowledgeGraph: { ...(readConfig().knowledgeGraph ?? {}), enabled: true }, knowledgeOnSeeded: true });
@@ -4713,7 +4714,7 @@ ipcMain.handle('fs:openAgentFolder', async (_evt, id: unknown) => {
  *  names who raised the question and who it is assigned to. */
 function askFileRoots(who: unknown): string[] {
   const cfg = readConfig();
-  const office = cfg.businessFolder ?? legacyBusinessFolder(cfg.officeFolder);
+  const office = businessFolderAfterLaunch(cfg);
   // gstack-shortcut(dec-150d1c26-a7b6-4411-b059-faad20888603): a team folder outside the office folder widens Open, upgrade when any team folder sits outside businessFolder or an outside user onboards
   let agents: Record<string, AskFileAgent> = {};
   try { agents = hive.registry().agents; } catch { /* no hive yet */ }
@@ -4750,7 +4751,7 @@ ipcMain.handle('fs:askFileNames', async (_evt, names: unknown, who: unknown) => 
  *  folder holds it, and the folders below that. */
 function askFilePlace(root: string, real: string, path: string): { place: string; folder: string[] } {
   const cfg = readConfig();
-  const office = cfg.businessFolder ?? legacyBusinessFolder(cfg.officeFolder);
+  const office = businessFolderAfterLaunch(cfg);
   const same = (a?: string) => !!a && resolve(expandTilde(a)) === resolve(root);
   let place = 'office';
   if (!same(office)) {

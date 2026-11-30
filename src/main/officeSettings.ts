@@ -300,17 +300,22 @@ export function addBusiness(p: {
 }
 
 /**
- * The open business's business folder is changing to `folder` (its setup, or
- * any save through Settings): the other business that already uses it, or
- * null. Keeping its own folder is never refused. The open business is the one
- * the save goes to: `home` when the save sets harnessHome (setup's does), else
- * the stored one, found the way writeConfig files it (officeIdForSave). For
- * Add a business (`add`), the open business's folder counts too, and only the
- * draft's own (`add.id`) is its own.
+ * The open business's business folder is changing to `folder` (its setup;
+ * nothing else saves businessFolder): the other business that already uses
+ * it, or null. Keeping its own folder is never refused. The open business is
+ * the one the save goes to: `home` when the save sets harnessHome (setup's
+ * does), else the stored one, found the way writeConfig files it
+ * (officeIdForSave). For Add a business (`add`), the open business's folder
+ * counts too, and only the business being added is exempt: the draft
+ * (`add.id`), else the unfinished office already in `home`, as addBusiness
+ * picks it.
  */
 export function businessFolderTakenBy(folder: string, add?: { id: string | null }, home?: string): { id: string; name: string | null } | null {
   const cfg = readStoredConfig();
-  if (add) return businessUsingFolder(cfg, folder, add.id);
+  if (add) {
+    const there = home && homeFolderStatus(home).hasOffice ? officeIdIn({ harnessHome: home, offices: cfg.offices }, readOfficeId(home)) : null;
+    return businessUsingFolder(cfg, folder, add.id ?? there);
+  }
   const where = typeof home === 'string' && home ? expandTilde(home) : cfg.harnessHome ?? undefined;
   const openId = where ? officeIdIn({ harnessHome: where, offices: cfg.offices }, readOfficeId(where)) : null;
   // An id with no entry (office.json missing or remade): the entry last
