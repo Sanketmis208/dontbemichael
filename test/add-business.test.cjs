@@ -342,11 +342,37 @@ test('an office launch left without a business folder runs in its Office folder'
   assert.equal(businessFolderAfterLaunch({ officeFolder: office }), office, 'the Office folder itself');
   assert.equal(businessFolderAfterLaunch({ businessFolder: path.join(os.tmpdir(), 'Biz'), officeFolder: office }), path.join(os.tmpdir(), 'Biz'), 'the business folder launch wrote');
   assert.equal(businessFolderAfterLaunch({}), undefined, 'an install from before agent folders');
+  assert.equal(businessFolderAfterLaunch({ businessFolder: '', officeFolder: office }), office, 'an empty business folder is none');
   const main = read('src/main/index.ts');
   assert.match(main, /function businessFolderReady\(\): string \| undefined \{\n\s*const cfg = readConfig\(\);\n\s*const folder = businessFolderAfterLaunch\(cfg\);/);
   assert.match(main, /function askFileRoots\(who: unknown\): string\[\] \{\n\s*const cfg = readConfig\(\);\n\s*const office = businessFolderAfterLaunch\(cfg\);/);
   assert.match(main, /function askFilePlace\(root: string, real: string, path: string\)[^\n]*\n\s*const cfg = readConfig\(\);\n\s*const office = businessFolderAfterLaunch\(cfg\);/);
   assert.doesNotMatch(main, /legacyBusinessFolder\(cfg\.officeFolder\)/, 'no reader takes the parent');
+});
+
+// Value: protects=the folder check and launch read a stored business folder the same way, so a business migrated with only the raw parent of an old Office folder (the home folder, or C: on Windows) never runs Michael there while the check leaves it out; fails_when=businessUsingFolder and businessFolderAfterLaunch use different rules, or launch uses a folder that can't hold an office; why_new=PR 740 review 2026-11-30; seam=none; no_claim=the spawn itself
+test('the check and launch read a stored business folder the same way, never the home folder or a disk root', (t) => {
+  const s = scene(t);
+  const { businessFolderAfterLaunch } = loadTs('src/main/officeKeys.ts');
+  const docs = path.join(s.userData, 'Documents');
+  const mine = `dbm-test-${path.basename(s.userData)}`;
+  const office = `~/${mine} B Office`;
+  const elsewhere = path.join(os.homedir(), 'Documents', `${mine} C`);
+  // An old office.json with only officeFolder "~/B Office" gives businessFolder
+  // "~" (legacyBusinessFolder), and the settings move copies just that into
+  // the entry. On Windows "C:\\A Office" gives "C:".
+  for (const settings of [{ businessFolder: '~' }, { businessFolder: 'C:' }, { businessFolder: '~', officeFolder: office }, { businessFolder: 'C:', officeFolder: office }, { officeFolder: path.parse(os.homedir()).root }]) {
+    const label = JSON.stringify(settings);
+    withFolders(s, path.join(docs, 'Harbor & Pine Bakery'), { old: { home: path.join(s.userData, 'b'), settings: { businessName: 'B Studio', ...settings } } });
+    const launch = businessFolderAfterLaunch(settings);
+    assert.notEqual(launch && path.resolve(launch.replace(/^~/, os.homedir())), os.homedir(), `${label}: Michael never runs in the home folder`);
+    assert.equal(launch, settings.officeFolder === office ? path.join(os.homedir(), `${mine} B Office`) : undefined, `${label}: the Office folder, or none`);
+    for (const folder of [elsewhere, path.join(os.homedir(), `${mine} B Office`, 'C')]) {
+      const nested = !!launch && (folder === launch || folder.startsWith(launch + path.sep));
+      const taken = s.settings.businessFolderTakenBy(folder, { id: null });
+      assert.equal(taken?.name ?? null, nested ? 'B Studio' : null, `${label} at ${folder}: refused exactly when it sits in the folder launch uses`);
+    }
+  }
 });
 
 // Value: protects=Add a business's pre-check exempts the same business addBusiness finishes in place: an unfinished office already in the picked folder; fails_when=the pre-check leaves out only the draft id; why_new=PR 740 review 2026-11-28; seam=none; no_claim=the wizard UI
@@ -362,6 +388,17 @@ test('the Add a business check and addBusiness agree on the office being added',
   assert.equal(s.settings.businessFolderTakenBy(shopDocs, { id: null }, shop), null, 'the unfinished office in that folder is the one being added');
   assert.equal(s.settings.businessFolderTakenBy(shopDocs, { id: null }).name, 'Corner Florist', 'from another folder it is another business');
   assert.deepEqual(s.settings.addBusiness({ home: shop, settings: { businessName: 'Corner Florist', businessFolder: shopDocs } }), { ok: true, id: shopId });
+});
+
+// Value: protects=a folder whose office.json is gone exempts nobody, though an entry was last opened there; fails_when=the pre-check finds the office in the picked folder without checking one is there (homeFolderStatus); why_new=PR 740 review 2026-11-30; seam=none; no_claim=addBusiness itself
+test('the Add a business check exempts nobody for a picked folder with no office in it', (t) => {
+  const s = scene(t);
+  const docs = path.join(s.userData, 'Documents');
+  const shop = path.join(s.userData, 'shop');
+  fs.mkdirSync(shop, { recursive: true });
+  const shopDocs = path.join(docs, 'Corner Florist');
+  withFolders(s, path.join(docs, 'Harbor & Pine Bakery'), { 'florist-0001': { home: shop, settings: { businessName: 'Corner Florist', businessFolder: shopDocs } } });
+  assert.equal(s.settings.businessFolderTakenBy(shopDocs, { id: null }, shop).name, 'Corner Florist');
 });
 
 // Value: protects=the open business is never refused its own folder when its id can't be found (office.json missing, or remade with a new id); fails_when=businessFolderTakenBy takes only the entry of the id it finds as itself; why_new=the tests above always have the bakery's office.json; seam=none; no_claim=how launch finds the id again (office-settings tests)

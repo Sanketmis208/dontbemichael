@@ -249,6 +249,18 @@ export function removeMissingBusiness(id: string): boolean {
 }
 
 /**
+ * The business Add a business finishes: `draft` when `id` names an entry that
+ * hasn't finished setup, and `there`, the office already in `home`, if any.
+ * The folder check exempts `draft ?? there`, both in addBusiness and in its
+ * pre-check (businessFolderTakenBy), so the two never disagree.
+ */
+function businessBeingAdded(offices: Record<string, OfficeEntry> | undefined, id: string | null | undefined, home: string | undefined): { draft: string | null; there: string | null } {
+  const draft = id && offices?.[id] && offices[id].settings?.onboardingComplete !== true ? id : null;
+  const there = home && homeFolderStatus(home).hasOffice ? officeIdIn({ harnessHome: home, offices }, readOfficeId(home)) : null;
+  return { draft, there };
+}
+
+/**
  * Add a business (DT3, D19): the setup wizard ran over the open business, and
  * its answers are filed under the new business's own entry, never the open
  * one's. The install settings it chose (engine, model, auto mode) are saved as
@@ -266,16 +278,15 @@ export function addBusiness(p: {
   if (!cfg.officesMigrated) return { ok: false, error: 'notPerOffice' };
   if (cfg.harnessHome && samePath(cfg.harnessHome, p.home)) return { ok: false, error: 'isOpen' };
   const offices: Record<string, OfficeEntry> = { ...(cfg.offices ?? {}) };
-  const draft = p.id && offices[p.id] && offices[p.id].settings?.onboardingComplete !== true ? p.id : null;
   // A setup picked up again is checked too: its folder may hold another
   // business's office by now.
-  const there = homeFolderStatus(p.home).hasOffice ? officeIdIn({ harnessHome: p.home, offices }, readOfficeId(p.home)) : null;
+  const { draft, there } = businessBeingAdded(offices, p.id, p.home);
   if (there && there !== draft && offices[there]?.settings?.onboardingComplete === true) return { ok: false, error: 'exists' };
   let id = draft;
   // The folder is checked before an id is made, so a refusal leaves no
   // office.json behind.
   const folder = p.settings?.businessFolder;
-  const taken = typeof folder === 'string' && folder ? businessUsingFolder({ offices }, folder, id ?? there) : null;
+  const taken = typeof folder === 'string' && folder ? businessUsingFolder({ offices }, folder, draft ?? there) : null;
   if (taken) return { ok: false, error: 'folderTaken', name: taken.name };
   if (!id) id = there ?? (homeFolderStatus(p.home).hasOffice ? ensureOfficeId(p.home) : null) ?? randomUUID();
   // A new business starts under the open business's budget unless setup chose
@@ -306,15 +317,14 @@ export function addBusiness(p: {
  * the one the save goes to: `home` when the save sets harnessHome (setup's
  * does), else the stored one, found the way writeConfig files it
  * (officeIdForSave). For Add a business (`add`), the open business's folder
- * counts too, and only the business being added is exempt: the draft
- * (`add.id`), else the unfinished office already in `home`, as addBusiness
- * picks it.
+ * counts too, and only the business being added is exempt, picked as
+ * addBusiness picks it (businessBeingAdded).
  */
 export function businessFolderTakenBy(folder: string, add?: { id: string | null }, home?: string): { id: string; name: string | null } | null {
   const cfg = readStoredConfig();
   if (add) {
-    const there = home && homeFolderStatus(home).hasOffice ? officeIdIn({ harnessHome: home, offices: cfg.offices }, readOfficeId(home)) : null;
-    return businessUsingFolder(cfg, folder, add.id ?? there);
+    const { draft, there } = businessBeingAdded(cfg.offices, add.id, home);
+    return businessUsingFolder(cfg, folder, draft ?? there);
   }
   const where = typeof home === 'string' && home ? expandTilde(home) : cfg.harnessHome ?? undefined;
   const openId = where ? officeIdIn({ harnessHome: where, offices: cfg.offices }, readOfficeId(where)) : null;

@@ -946,7 +946,7 @@ const foundations = new Foundations({
     const cfg = readConfig();
     const team = [...(cfg.businessTeam ?? []).map((m) => m.folder),
       ...Object.values(hive.registry().agents).filter((a) => !a.isGod && !a.isAssistant && a.cwd).map((a) => a.cwd)];
-    return { userHome: homedir(), business: cfg.businessFolder ? expandTilde(cfg.businessFolder) : undefined, team: team.filter((f): f is string => typeof f === 'string' && !!f).map(expandTilde) };
+    return { userHome: homedir(), business: businessFolderAfterLaunch(cfg), team: team.filter((f): f is string => typeof f === 'string' && !!f).map(expandTilde) };
   },
   reportsFor: (id, since) => foundationReports(id, since)
 });
@@ -4699,7 +4699,7 @@ ipcMain.handle('fs:openAgentFolder', async (_evt, id: unknown) => {
   // ship D2).
   const cfg = readConfig();
   const reg = hive.registry();
-  const recorded = id === (reg.godId ?? 'god') ? cfg.businessFolder : (cfg.businessTeam ?? []).find((m) => m.agentId === id)?.folder;
+  const recorded = id === (reg.godId ?? 'god') ? businessFolderAfterLaunch(cfg) : (cfg.businessTeam ?? []).find((m) => m.agentId === id)?.folder;
   const shown = recorded || reg.agents[id]?.cwd;
   if (!shown) return { ok: false, error: 'not found' };
   let dir = false;

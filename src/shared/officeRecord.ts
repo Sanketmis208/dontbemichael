@@ -69,12 +69,6 @@ const GOD_ID = 'god';
 const str = (v: unknown): string | undefined =>
   typeof v === 'string' && v.trim() ? v.trim() : undefined;
 
-/**
- * Michael's folder for an office set up before 2026-09-25, which recorded only
- * its shared Office folder: the folder holding it. The Office folder is gone as
- * a concept (company knowledge lives in the knowledge feature); on disk it's an
- * ordinary folder inside Michael's.
- */
 /** `{ companyProfile }` when there is anything in it, else nothing, so an
  *  office without a profile keeps the record shape it always had. */
 function profileField(raw: unknown): { companyProfile?: CompanyProfile } {
@@ -82,6 +76,12 @@ function profileField(raw: unknown): { companyProfile?: CompanyProfile } {
   return Object.keys(p).length ? { companyProfile: p } : {};
 }
 
+/**
+ * Michael's folder for an office set up before 2026-09-25, which recorded only
+ * its shared Office folder: the folder holding it. The Office folder is gone as
+ * a concept (company knowledge lives in the knowledge feature); on disk it's an
+ * ordinary folder inside Michael's.
+ */
 export function legacyBusinessFolder(officeFolder: string | undefined): string | undefined {
   const o = str(officeFolder)?.replace(/[\\/]+$/, '');
   if (!o) return undefined;

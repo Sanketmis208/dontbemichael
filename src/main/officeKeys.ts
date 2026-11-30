@@ -129,27 +129,22 @@ export function sameFolder(a: string, b: string): boolean {
 }
 
 /**
- * Michael's folder once launch has run: the business folder, or for an office
- * set up before it existed that launch could not give one (its parent overlaps
- * another business's folder), the Office folder itself, never the folder
- * above it.
+ * Michael's folder once launch has run, and the folder a business is counted
+ * by in the checks below, so the two never differ: its business folder, or
+ * for an office set up before business folders, its Office folder itself
+ * (launch gives it the folder above only when no other business overlaps
+ * that, businessFolderFromOffice, and holds the move when the Office folder
+ * itself overlaps one). A folder that can't hold an office (the home folder,
+ * a disk root, or `C:`, as an old office.json can give) is never used, so
+ * Michael never runs there and no business is counted by it.
  */
 export function businessFolderAfterLaunch(cfg: { businessFolder?: string; officeFolder?: string }): string | undefined {
-  return cfg.businessFolder || cfg.officeFolder || undefined;
-}
-
-/**
- * The folder a business is counted by, for the checks below: its business
- * folder, or its Office folder itself for an office set up before business
- * folders (the folder above it is not its own until its launch takes it,
- * businessFolderFromOffice). A stored business folder that can't hold an
- * office (the home folder, a disk root, as an old office.json can give) counts
- * as its Office folder too, never the folder above it.
- */
-function countedFolder(s: { businessFolder?: string; officeFolder?: string }): string | undefined {
-  const stored = typeof s.businessFolder === 'string' && s.businessFolder ? expandTilde(s.businessFolder) : undefined;
-  if (stored && isUsableTeamFolder(stored)) return stored;
-  return typeof s.officeFolder === 'string' && s.officeFolder ? s.officeFolder : undefined;
+  for (const f of [cfg.businessFolder, cfg.officeFolder]) {
+    if (typeof f !== 'string' || !f) continue;
+    const folder = expandTilde(f);
+    if (isUsableTeamFolder(folder)) return folder;
+  }
+  return undefined;
 }
 
 /**
@@ -157,7 +152,7 @@ function countedFolder(s: { businessFolder?: string; officeFolder?: string }): s
  * it or sits inside it, or null. Two businesses never share one: an agent can
  * reach every folder inside its own, so their documents would mix
  * (docs/designs/separate-businesses.md, two businesses on one folder). Each
- * business counts by countedFolder. `selfHome`, when given, is the
+ * business counts by businessFolderAfterLaunch. `selfHome`, when given, is the
  * open office's folder whose id has no entry (office.json missing or new):
  * the entry last opened there is the open business itself.
  */
@@ -169,7 +164,7 @@ export function businessUsingFolder(
     if (id === selfId) continue;
     if (selfHome && typeof entry?.home === 'string' && sameFolder(entry.home, selfHome)) continue;
     const s = entry?.settings ?? {};
-    const theirs = countedFolder(s);
+    const theirs = businessFolderAfterLaunch(s);
     if (!theirs) continue;
     const other = diskFolder(theirs);
     if (!isSameOrInside(other, mine) && !isSameOrInside(mine, other)) continue;
